@@ -417,7 +417,7 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 		}
 
 		/*
-		 * Convert a multi-dimentional array to a single dimension array.
+		 * Convert a multi-dimensional array to a single dimension array.
 		 */
 		public static function array_flatten( array $arr ) {
 
@@ -436,7 +436,7 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 		}
 
 		/*
-		 * Implode multi-dimentional array.
+		 * Implode multi-dimensional array.
 		 */
 		public static function array_implode( array $arr, $glue = ' ' ) {
 
@@ -451,7 +451,7 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 				} else $imploded .= $value . $glue;
 			}
 
-			return strlen( $glue ) ? rtrim( $imploded, $glue ) : $glue;
+			return strlen( $glue ) ? rtrim( $imploded, $glue ) : $imploded;
 		}
 
 		/*
@@ -618,7 +618,7 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 
 				/*
 				 * The union operator (+) gives priority to values in the first array, while
-				 * array_replace() gives priority to values in the the second array.
+				 * array_replace() gives priority to values in the second array.
 				 */
 				$arr = array( 'none' => 'none' ) + $arr;	// Maintains numeric index.
 			}
@@ -957,7 +957,7 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 
 			if ( $decode ) $symbol = self::decode_html( $symbol );
 
-			if ( $symbol === '$' ) return 'USD';
+			if ( $symbol === '$' ) return 'USD';	// Optimize and check the most frequent symbol first.
 
 			if ( ! class_exists( 'SucomCurrencies' ) ) {
 
@@ -970,7 +970,10 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 
 			unset( $currencies_by_abbrev );
 
-			return isset( $currencies_by_symbol[ $symbol ] ) ? $currencies_by_symbol[ $symbol ] : false;
+			/*
+			 * If we can't match the currency symbol, then return the provided default value.
+			 */
+			return isset( $currencies_by_symbol[ $symbol ] ) ? $currencies_by_symbol[ $symbol ] : $default;
 		}
 
 		/*
@@ -1008,13 +1011,27 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 		 *	maybe_iso8601_to_seconds()
 		 *	sprintf_date_time()
 		 */
-		public static function format_human_bytes( $bytes, $dec = 2, $sep = ' ' ) {
+		public static function format_human_bytes( $bytes, $dec = 2, $sep = ' ' ) { 
 
-			$size = array( 'B', 'kB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB' );
+			if ( ! is_numeric( $bytes ) ) { 
 
-			$factor = floor( ( strlen( $bytes ) - 1 ) / 3 );
+				return '';
+			}
 
-			return sprintf( "%.{$dec}f{$sep}%s", $bytes / pow( 1024, $factor ), $size[ $factor ] );
+			$bytes = (float) $bytes;
+
+			if ( $bytes <= 0 ) {
+
+				return sprintf( "%.{$dec}f{$sep}%s", 0, 'B' );
+			}
+
+			$units    = array( 'B', 'kB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB' );
+			$max_idx  = count( $units ) - 1;
+			$factor   = (int) floor( log( $bytes, 1024 ) );
+			$factor   = max( 0, min( $factor, $max_idx ) );
+			$decimals = max( 0, (int) $dec );
+
+			return sprintf( "%.{$decimals}f{$sep}%s", $bytes / ( 1024 ** $factor ), $units[ $factor ] );
 		}
 
 		/*
@@ -1044,7 +1061,7 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 				return $local_cache;
 			}
 
-			if ( function_exists( wp_timezone_string() ) ) {
+			if ( function_exists( 'wp_timezone_string' ) ) {
 
 				return $local_cache = wp_timezone_string();
 			}
@@ -1767,7 +1784,7 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 			return $css_id;
 		}
 
-		public static function sanitize_file_name( $file_name ) {
+		public static function sanitize_file_name( $file_name, $allow_spaces = false ) {
 
 			if ( '' === $file_name ) {	// Just in case.
 
@@ -1779,9 +1796,15 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 
 			$file_name = preg_replace( '#\x{00a0}#siu', ' ', $file_name );
 			$file_name = str_replace( $special_chars, '', $file_name );
-			$file_name = str_replace( array( '%20', '+' ), '-', $file_name );
+
+			if ( $allow_spaces ) {
+
+				$file_name = str_replace( array( '%20', '+' ), ' ', $file_name );
+
+			} else $file_name = str_replace( array( '%20', '+', ' ' ), '-', $file_name );
+
 			$file_name = preg_replace( '/[\r\n\t -]+/', '-', $file_name );
-			$file_name = trim( $file_name, '.-_' );
+			$file_name = trim( $file_name, '.-_ ' );
 
 			return $file_name;
 		}
@@ -1966,22 +1989,22 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 		 *	decode_utf8()
 		 *	encode_html_emoji()
 		 *	decode_url_add_query()
-		 *	encode_utf8()
 		 *	esc_url_encode()
 		 *	explode_csv()
 		 *	get_bool()
-		 *	get_bool_string()
 		 *	get_const()
 		 *	get_file_path_locale()
 		 *	get_json_scripts()
 		 *	get_mod_css_id()
 		 *	get_mod_salt()
+		 *	get_pretty()
 		 *	get_prot()
 		 *	get_stripped_php()
 		 *	get_request_value()
 		 *	get_url()
 		 *	get_use_post_string()
 		 *	insert_html_tag_attributes()
+		 *	mb_convert_encoding_utf8_html_entities
 		 *	mb_convert_encoding_ucs2_utf8()
 		 *	mb_decode_numericentity_utf8()
 		 *	minify_css()
@@ -2089,24 +2112,6 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 			return $content;
 		}
 
-		public static function encode_utf8( $decoded ) {
-
-			$encoded = $decoded;
-
-			if ( function_exists( 'mb_detect_encoding' ) ) {	// Just in case.
-
-				if ( mb_detect_encoding( $decoded, 'UTF-8') !== 'UTF-8' ) {
-
-					if ( function_exists( 'utf8_encode' ) ) {
-
-						$encoded = utf8_encode( $decoded );
-					}
-				}
-			}
-
-			return $encoded;
-		}
-
 		public static function esc_url_encode( $url, $esc_url = true ) {
 
 			$decoded_url = self::decode_html( $url );	// Decode HTML entities.
@@ -2136,24 +2141,6 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 		public static function get_bool( $mixed ) {
 
 			return is_string( $mixed ) ? filter_var( $mixed, FILTER_VALIDATE_BOOLEAN ) : (bool) $mixed;
-		}
-
-		public static function get_bool_string( $mixed ) {
-
-			if ( false === $mixed ) {
-
-				return 'false';
-
-			} elseif ( true === $mixed ) {
-
-				return 'true';
-
-			} elseif ( null === $mixed ) {
-
-				return 'null';
-			}
-
-			return (string) $mixed;
 		}
 
 		/*
@@ -2337,6 +2324,32 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 			return apply_filters( 'sucom_mod_salt', $mod_salt, $canonical_url );
 		}
 
+		public static function get_pretty( $mixed ) {
+
+			if ( false === $mixed ) {
+
+				return 'false';
+
+			} elseif ( true === $mixed ) {
+
+				return 'true';
+
+			} elseif ( null === $mixed ) {
+
+				return 'null';
+
+			} elseif ( is_array( $mixed ) ) {
+
+				return self::get_array_pretty( $mixed, $flatten = true );
+
+			} elseif ( is_object( $mixed ) ) {
+
+				return get_class( $mixed );
+			}
+
+			return (string) $mixed;
+		}
+
 		public static function get_prot( $url = '' ) {
 
 			if ( $url ) {
@@ -2367,7 +2380,12 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 		 */
 		public static function get_request_value( $key, $method = 'ANY', $default = '' ) {
 
-			switch ( 'ANY' === $method ? $_SERVER[ 'REQUEST_METHOD' ] : $method ) {
+			if ( 'ANY' === $method ) {
+
+				$method = isset( $_SERVER[ 'REQUEST_METHOD' ] ) ? $_SERVER[ 'REQUEST_METHOD' ] : 'NONE';
+			}
+
+			switch ( $method ) {
 
 				case 'POST':
 
@@ -2434,7 +2452,7 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 		}
 
 		/*
-		 * Get the current $_SERVER[ 'REQUEST_URI' ] URL, optionally with tracking and advertising query args removed.
+		 * Get the current $_SERVER[ 'REQUEST_URI' ] URL and optionally remove tracking query args.
 		 */
 		public static function get_url( $clean_args = true ) {
 
@@ -2449,7 +2467,16 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 
 			$base_url = preg_replace( '/^(.*\/\/[^\/]*).*$/', '$1', get_home_url() );
 
-			$local_cache[ $cache_idx ] = esc_url_raw( $base_url . $_SERVER[ 'REQUEST_URI' ] );
+			/*
+			 * Do not trust 'REQUEST_URI':
+			 *
+			 * rawurldecode() Returns a string in which the sequences with percent (%) signs followed by two hex digits
+			 * have been replaced with literal characters, and wp_strip_all_tags() strips all HTML tags including
+			 * 'script' and 'style' (and their content). 
+			 */
+			$request_uri  = isset( $_SERVER[ 'REQUEST_URI' ] ) ? $_SERVER[ 'REQUEST_URI' ] : '';
+
+			$stripped_url = wp_strip_all_tags( rawurldecode( $base_url . $request_uri ) );
 
 			if ( $clean_args ) {	// Remove tracking and advertising query args.
 
@@ -2457,22 +2484,20 @@ if ( ! class_exists( 'SucomUtil' ) ) {
 
 				if ( ! empty( $query_args ) ) {	// Just in case.
 
-					$query_args = array_flip( $query_args );	// Move values to keys.
-
-					$query_args = array_fill_keys( array_keys( $query_args ), false );	// Set all values to false.
-
-					$local_cache[ $cache_idx ] = add_query_arg( $query_args, $local_cache[ $cache_idx ] );	// Remove keys with false values.
+					$query_args   = array_flip( $query_args );				// Move values to keys.
+					$query_args   = array_fill_keys( array_keys( $query_args ), false );	// Set all values to false.
+					$stripped_url = add_query_arg( $query_args, $stripped_url );		// Remove keys with false values.
 				}
 			}
 
-			return $local_cache[ $cache_idx ];
+			return $local_cache[ $cache_idx ] = sanitize_url( $stripped_url );	// Sanitize and save to local cache.
 		}
 
 		public static function get_use_post_string( $use_post ) {
 
 			$use_post = self::sanitize_use_post( $use_post );
 
-			return self::get_bool_string( $use_post );
+			return self::get_pretty( $use_post );
 		}
 
 		/*

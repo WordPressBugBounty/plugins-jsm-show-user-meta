@@ -13,7 +13,7 @@
  * Requires PHP: 7.4.33
  * Requires At Least: 6.0
  * Tested Up To: 7.2
- * Version: 4.9.2
+ * Version: 4.10.0
  *
  * Version Numbering: {major}.{minor}.{bugfix}[-{stage}.{level}]
  *
@@ -51,7 +51,7 @@ if ( ! class_exists( 'JsmSum' ) ) {
 			add_action( 'init', array( $this, 'init_objects' ) );
 		}
 
-		public static function &get_instance() {
+		public static function get_instance() {
 
 			if ( null === self::$instance ) {
 
